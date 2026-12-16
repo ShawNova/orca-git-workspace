@@ -2,9 +2,52 @@
   "manifestVersion": 2,
   "id": "git-workspace",
   "name": "Git Workspace",
-  "version": "0.1.0",
-  "description": "Source control for multi-repository folders: per-repository changes, sync, worktrees, a three-way merge editor, a commit graph, a Git view in the editor, and agent status, hand-offs and guardrails.",
+  "version": "1.0.0",
+  "description": "One feature, many repositories: every repository of an Orca workspace in one panel, with changes, sync, worktrees, a three-way merge editor and agent hand-offs.",
+  "author": {
+    "name": "ShawNova",
+    "url": "https://github.com/ShawNova"
+  },
   "license": "MIT",
+  "repository": "https://github.com/ShawNova/orca-git-workspace",
+  "homepage": "https://github.com/ShawNova/orca-git-workspace#readme",
+  "icon": "images/icon.png",
+  "cover": {
+    "path": "images/cover.png",
+    "alt": "The repositories of an Orca workspace with their branches and status, beside the changes and commit graph of one"
+  },
+  "screenshots": [
+    {
+      "path": "images/overview.png",
+      "alt": "Eight repositories sharing a feature branch with their status, their changes listed together, and the commit graph of one of them",
+      "caption": "One feature, many repositories: branch, changes and sync state of everything it touches"
+    },
+    {
+      "path": "images/changes.png",
+      "alt": "A fuzzy filter matching changed files in three repositories, a folder tree of staged and unstaged files, and a diff with hunk staging",
+      "caption": "Review and commit across repositories, with one fuzzy filter for all of them"
+    },
+    {
+      "path": "images/sync-worktrees.png",
+      "alt": "The menu acting on all repositories, a pull by rebase for a diverged branch, and the worktrees of a repository",
+      "caption": "Keep every repository in step, and other branches checked out as worktrees"
+    },
+    {
+      "path": "images/agents.png",
+      "alt": "A prompt handing conflicts to an agent, a worktree created as an Orca workspace with an agent, and the guardrail rules",
+      "caption": "Made for Orca workspaces and agents: hand-offs, worktree workspaces and guardrails"
+    },
+    {
+      "path": "images/merge-editor.png",
+      "alt": "The merge editor with two conflicts, both sides above an editable result, beside the panel listing the conflicted file",
+      "caption": "A three-way merge editor for every conflict"
+    },
+    {
+      "path": "images/git-view.png",
+      "alt": "A file in the Git view with changed lines marked and one change open with Stage and Revert, and the same file with blame",
+      "caption": "Git in the editor: stage or revert one change, and read blame"
+    }
+  ],
   "engines": {
     "orca": ">=1.4.300"
   },
@@ -55,7 +98,7 @@
       },
       {
         "id": "syncAll",
-        "title": "Git Workspace: Sync Eligible Repositories"
+        "title": "Git Workspace: Sync All Repositories"
       },
       {
         "id": "fetchActive",
@@ -246,6 +289,5 @@
         ]
       }
     ]
-  },
-  "repository": "https://github.com/ShawNova/orca-git-workspace"
+  }
 }

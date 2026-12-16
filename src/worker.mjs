@@ -396,7 +396,7 @@ export default function activate(orca) {
   const commands = {
     fetchAll: ['fetch', 'Fetch all repositories', 'tracked'],
     pullAll: ['pull', 'Pull all repositories', 'behind'],
-    syncAll: ['sync', 'Sync eligible repositories', 'clean'],
+    syncAll: ['sync', 'Sync all repositories', 'clean'],
     fetchActive: ['fetch', 'Fetch', 'active'],
     syncActive: ['sync', 'Sync', 'active']
   }
