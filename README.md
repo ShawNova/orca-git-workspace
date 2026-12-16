@@ -9,7 +9,7 @@
 In Orca, open **Settings → Plugins → Add plugin → From a Git URL** and enter:
 
 ```
-https://github.com/ShawNova/orca-git-workspace/releases/tag/v1.0.0
+https://github.com/ShawNova/orca-git-workspace/releases/tag/v1.0.1
 ```
 
 Requires Orca 1.4.300 and Git 2.36, or newer.

@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "git-workspace",
   "name": "Git Workspace",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "One feature, many repositories: every repository of an Orca workspace in one panel, with changes, sync, worktrees, a three-way merge editor and agent hand-offs.",
   "author": {
     "name": "ShawNova",
@@ -160,6 +160,23 @@
           ".tsx",
           ".mts",
           ".cts",
+          ".vue",
+          ".svelte",
+          ".astro",
+          ".html",
+          ".htm",
+          ".css",
+          ".scss",
+          ".sass",
+          ".less"
+        ],
+        "entry": "src/editor/git-view.html",
+        "priority": "option"
+      },
+      {
+        "id": "git-view-code",
+        "title": "Git",
+        "extensions": [
           ".py",
           ".rb",
           ".go",
@@ -181,26 +198,42 @@
           ".ex",
           ".exs",
           ".erl",
-          ".zig",
-          ".r",
-          ".m"
+          ".zig"
         ],
         "entry": "src/editor/git-view.html",
         "priority": "option"
       },
       {
-        "id": "git-view-text",
+        "id": "git-view-more",
         "title": "Git",
         "extensions": [
-          ".html",
-          ".htm",
-          ".css",
-          ".scss",
-          ".sass",
-          ".less",
-          ".vue",
-          ".svelte",
-          ".astro",
+          ".r",
+          ".m",
+          ".mm",
+          ".clj",
+          ".cljs",
+          ".hs",
+          ".ml",
+          ".fs",
+          ".pl",
+          ".pm",
+          ".jl",
+          ".groovy",
+          ".sol",
+          ".el",
+          ".vim",
+          ".sql",
+          ".graphql",
+          ".gql",
+          ".proto"
+        ],
+        "entry": "src/editor/git-view.html",
+        "priority": "option"
+      },
+      {
+        "id": "git-view-data",
+        "title": "Git",
+        "extensions": [
           ".json",
           ".jsonc",
           ".json5",
@@ -209,29 +242,31 @@
           ".toml",
           ".xml",
           ".svg",
-          ".md",
-          ".mdx",
-          ".txt",
-          ".rst",
+          ".csv",
+          ".tsv",
           ".ini",
           ".cfg",
           ".conf",
           ".env",
           ".properties",
-          ".sql",
-          ".graphql",
-          ".gql",
-          ".proto",
-          ".csv",
-          ".tsv"
+          ".plist",
+          ".lock"
         ],
         "entry": "src/editor/git-view.html",
         "priority": "option"
       },
       {
-        "id": "git-view-tools",
+        "id": "git-view-text",
         "title": "Git",
         "extensions": [
+          ".md",
+          ".mdx",
+          ".txt",
+          ".rst",
+          ".tex",
+          ".log",
+          ".patch",
+          ".diff",
           ".sh",
           ".bash",
           ".zsh",
@@ -244,29 +279,15 @@
           ".gradle",
           ".tf",
           ".hcl",
-          ".nix",
-          ".lock",
-          ".patch",
-          ".diff",
-          ".log",
-          ".tex",
-          ".vim",
-          ".el",
-          ".clj",
-          ".cljs",
-          ".hs",
-          ".ml",
-          ".fs",
-          ".pl",
-          ".pm",
-          ".jl",
-          ".groovy",
-          ".sol",
-          ".mm",
-          ".plist"
+          ".nix"
         ],
         "entry": "src/editor/git-view.html",
-        "priority": "option",
+        "priority": "option"
+      },
+      {
+        "id": "git-view-files",
+        "title": "Git",
+        "extensions": [],
         "filenames": [
           "Dockerfile",
           "Makefile",
@@ -277,7 +298,16 @@
           "CMakeLists.txt",
           "README",
           "LICENSE",
-          "CHANGELOG",
+          "CHANGELOG"
+        ],
+        "entry": "src/editor/git-view.html",
+        "priority": "option"
+      },
+      {
+        "id": "git-view-dotfiles",
+        "title": "Git",
+        "extensions": [],
+        "filenames": [
           ".gitignore",
           ".gitattributes",
           ".gitmodules",
@@ -286,7 +316,9 @@
           ".prettierrc",
           ".eslintrc",
           ".dockerignore"
-        ]
+        ],
+        "entry": "src/editor/git-view.html",
+        "priority": "option"
       }
     ]
   }
