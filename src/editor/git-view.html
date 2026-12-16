@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Git</title>
+  <link rel="stylesheet" href="../panel.css">
+  <link rel="stylesheet" href="../merge.css">
+  <link rel="stylesheet" href="./git-view.css">
+  <script type="module" src="./git-view.mjs"></script>
+</head>
+<body class="git-view">
+  <header class="gv-bar">
+    <div class="gv-identity">
+      <div id="gv-file" class="gv-file truncate">Git</div>
+      <div id="gv-context" class="scope muted truncate"></div>
+    </div>
+    <div id="gv-summary" class="gv-summary mono" aria-live="polite"></div>
+    <div id="gv-tools" class="row gv-tools"></div>
+  </header>
+  <div id="gv-notice" class="gv-notice" role="status" hidden></div>
+  <main id="gv-body" class="gv-body mono" tabindex="0" aria-label="File with Git changes"></main>
+</body>
+</html>

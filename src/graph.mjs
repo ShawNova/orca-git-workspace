@@ -30,9 +30,13 @@ export function layoutGraph(commits) {
 const dark = ['#91a8ff', '#67d4ad', '#f2bc73', '#f990bb', '#6dcadb', '#ca9dff']
 const light = ['#3b55bf', '#047655', '#935600', '#ab346c', '#077381', '#7849ac']
 
+export function graphWidth(columns) {
+  return columns * 11 + 6
+}
+
 export function drawGraph(canvas, row, columns, isHead, height) {
   const scale = window.devicePixelRatio || 1
-  const width = columns * 11 + 6
+  const width = graphWidth(columns)
   const middle = height / 2
   const colors = document.documentElement.classList.contains('light') ? light : dark
   const x = column => 8 + column * 11
@@ -40,7 +44,6 @@ export function drawGraph(canvas, row, columns, isHead, height) {
   canvas.height = height * scale
   canvas.style.width = width + 'px'
   canvas.style.height = height + 'px'
-  canvas.style.alignSelf = 'center'
   const ctx = canvas.getContext('2d')
   ctx.scale(scale, scale)
   ctx.lineWidth = 1.55

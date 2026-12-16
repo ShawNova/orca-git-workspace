@@ -3,7 +3,7 @@
   "id": "git-workspace",
   "name": "Git Workspace",
   "version": "0.1.0",
-  "description": "See every repository’s changes, checked-out branch, sync status and commit graph in one Orca panel.",
+  "description": "Source control for multi-repository folders: per-repository changes, sync, worktrees, a three-way merge editor, a commit graph, a Git view in the editor, and agent status, hand-offs and guardrails.",
   "license": "MIT",
   "engines": {
     "orca": ">=1.4.300"
@@ -16,6 +16,21 @@
     },
     {
       "kind": "storage:own"
+    },
+    {
+      "kind": "workspace:write"
+    },
+    {
+      "kind": "workspace:create"
+    },
+    {
+      "kind": "agent:read"
+    },
+    {
+      "kind": "agent:launch"
+    },
+    {
+      "kind": "notifications:show"
     }
   ],
   "contributes": {
@@ -23,13 +38,61 @@
       {
         "id": "git-workspace",
         "title": "Git Workspace",
-        "icon": "branch",
+        "icon": {
+          "path": "M5 3 H19 Q21 3 21 5 V19 Q21 21 19 21 H5 Q3 21 3 19 V5 Q3 3 5 3 Z M8 9 V15 M8 13 H12 Q16 13 16 9 M8 7 A1 1 0 1 0 8 9 A1 1 0 1 0 8 7 Z M8 15 A1 1 0 1 0 8 17 A1 1 0 1 0 8 15 Z M16 7 A1 1 0 1 0 16 9 A1 1 0 1 0 16 7 Z"
+        },
         "entry": "src/panel.html"
+      }
+    ],
+    "commands": [
+      {
+        "id": "fetchAll",
+        "title": "Git Workspace: Fetch All Repositories"
+      },
+      {
+        "id": "pullAll",
+        "title": "Git Workspace: Pull All Repositories (Fast-Forward)"
+      },
+      {
+        "id": "syncAll",
+        "title": "Git Workspace: Sync Eligible Repositories"
+      },
+      {
+        "id": "fetchActive",
+        "title": "Git Workspace: Fetch Active Workspace",
+        "when": "workspace"
+      },
+      {
+        "id": "syncActive",
+        "title": "Git Workspace: Sync Active Workspace",
+        "when": "workspace"
       }
     ],
     "events": [
       {
         "on": "workspace.changed"
+      },
+      {
+        "on": "workspace.created"
+      },
+      {
+        "on": "workspace.removed"
+      },
+      {
+        "on": "agent.status.changed"
+      }
+    ],
+    "hooks": [
+      {
+        "event": "agent.tool.before",
+        "onError": "pass"
+      },
+      {
+        "event": "agent.tool.after"
+      },
+      {
+        "event": "editor.save.before",
+        "onError": "pass"
       }
     ],
     "statusBarItems": [
@@ -37,7 +100,150 @@
         "id": "branch",
         "icon": "branch",
         "alignment": "left",
-        "text": "Git Workspace"
+        "text": "Git Workspace",
+        "command": "fetchActive"
+      }
+    ],
+    "customEditors": [
+      {
+        "id": "git-view",
+        "title": "Git",
+        "extensions": [
+          ".js",
+          ".jsx",
+          ".mjs",
+          ".cjs",
+          ".ts",
+          ".tsx",
+          ".mts",
+          ".cts",
+          ".py",
+          ".rb",
+          ".go",
+          ".rs",
+          ".java",
+          ".kt",
+          ".kts",
+          ".swift",
+          ".c",
+          ".h",
+          ".cc",
+          ".cpp",
+          ".hpp",
+          ".cs",
+          ".php",
+          ".scala",
+          ".lua",
+          ".dart",
+          ".ex",
+          ".exs",
+          ".erl",
+          ".zig",
+          ".r",
+          ".m"
+        ],
+        "entry": "src/editor/git-view.html",
+        "priority": "option"
+      },
+      {
+        "id": "git-view-text",
+        "title": "Git",
+        "extensions": [
+          ".html",
+          ".htm",
+          ".css",
+          ".scss",
+          ".sass",
+          ".less",
+          ".vue",
+          ".svelte",
+          ".astro",
+          ".json",
+          ".jsonc",
+          ".json5",
+          ".yaml",
+          ".yml",
+          ".toml",
+          ".xml",
+          ".svg",
+          ".md",
+          ".mdx",
+          ".txt",
+          ".rst",
+          ".ini",
+          ".cfg",
+          ".conf",
+          ".env",
+          ".properties",
+          ".sql",
+          ".graphql",
+          ".gql",
+          ".proto",
+          ".csv",
+          ".tsv"
+        ],
+        "entry": "src/editor/git-view.html",
+        "priority": "option"
+      },
+      {
+        "id": "git-view-tools",
+        "title": "Git",
+        "extensions": [
+          ".sh",
+          ".bash",
+          ".zsh",
+          ".fish",
+          ".ps1",
+          ".bat",
+          ".cmd",
+          ".mk",
+          ".cmake",
+          ".gradle",
+          ".tf",
+          ".hcl",
+          ".nix",
+          ".lock",
+          ".patch",
+          ".diff",
+          ".log",
+          ".tex",
+          ".vim",
+          ".el",
+          ".clj",
+          ".cljs",
+          ".hs",
+          ".ml",
+          ".fs",
+          ".pl",
+          ".pm",
+          ".jl",
+          ".groovy",
+          ".sol",
+          ".mm",
+          ".plist"
+        ],
+        "entry": "src/editor/git-view.html",
+        "priority": "option",
+        "filenames": [
+          "Dockerfile",
+          "Makefile",
+          "Gemfile",
+          "Rakefile",
+          "Procfile",
+          "Justfile",
+          "CMakeLists.txt",
+          "README",
+          "LICENSE",
+          "CHANGELOG",
+          ".gitignore",
+          ".gitattributes",
+          ".gitmodules",
+          ".editorconfig",
+          ".npmrc",
+          ".prettierrc",
+          ".eslintrc",
+          ".dockerignore"
+        ]
       }
     ]
   },

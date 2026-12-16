@@ -1,0 +1,64 @@
+/* Three-way merge editor, shared by the panel dialog and the Git editor view. */
+.merge { display: flex; flex-direction: column; min-height: 0; gap: 4px; --incoming: #5aa7ff; --current: var(--positive); }
+:root.light .merge { --incoming: #1264c4; }
+.merge-bar { flex-wrap: wrap; gap: 4px; font-size: 11px; }
+.merge-status { font-weight: 620; min-width: 120px; }
+.merge-bar [aria-pressed=true] { background: var(--hover); }
+.merge-legend { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; font-size: 10px; padding-inline: 2px; }
+.merge-base-label { display: none; }
+.merge.with-base .merge-legend { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.merge.with-base .merge-base-label { display: block; }
+.merge-body {
+  overflow: auto;
+  max-height: 62vh;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--canvas);
+  scrollbar-width: thin;
+}
+.merge-code { font-size: 11px; line-height: 1.5; tab-size: 4; overflow-x: auto; scrollbar-width: thin; }
+.merge-line { display: grid; grid-template-columns: 4ch minmax(max-content, 1fr); width: max-content; min-width: 100%; }
+.merge-line .line-number { color: var(--subtle); text-align: right; padding-right: 4px; user-select: none; opacity: .75; }
+.merge-text { white-space: pre; padding-inline: 6px; }
+.merge-empty { display: block; padding: 2px 8px; font-style: italic; }
+.merge-common { color: color-mix(in srgb, var(--ink) 72%, var(--canvas)); }
+.merge-fold { display: block; width: 100%; text-align: left; padding: 1px 8px; border-radius: 0; background: var(--card); color: var(--subtle); }
+.merge-conflict { border-block: 1px solid var(--line); margin-block: 2px; background: var(--card); }
+.merge-conflict[data-state=open] { box-shadow: inset 3px 0 var(--warm); }
+.merge-conflict[data-state=resolved], .merge-conflict[data-state=edited] { box-shadow: inset 3px 0 var(--positive); }
+.merge-conflict-title { padding: 3px 6px 3px 9px; font-size: 11px; font-weight: 640; gap: 4px; }
+.merge-chip { font-size: 10px; font-weight: 500; padding: 0 5px; border-radius: 8px; background: var(--hover); color: var(--subtle); }
+.merge-conflict[data-state=open] .merge-chip { color: var(--warm); }
+.merge-conflict[data-state=resolved] .merge-chip, .merge-conflict[data-state=edited] .merge-chip { color: var(--positive); }
+.merge-sides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; background: var(--line); border-block: 1px solid var(--line); }
+.merge-side { background: var(--canvas); min-width: 0; }
+.merge-side.merge-base { display: none; }
+.merge.with-base .merge-sides { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.merge.with-base .merge-side.merge-base { display: block; }
+.merge-side-head { gap: 5px; padding: 2px 6px; font-size: 10px; cursor: pointer; }
+.merge-side-head input { width: auto; margin: 0; }
+.merge-side-head[data-order]:not([data-order=""])::after { content: attr(data-order); font-size: 9px; padding: 0 4px; border-radius: 7px; background: var(--hover); }
+.merge-theirs .merge-side-head { background: color-mix(in srgb, var(--incoming) 16%, var(--canvas)); }
+.merge-ours .merge-side-head { background: color-mix(in srgb, var(--current) 16%, var(--canvas)); }
+.merge-base .merge-side-head { background: var(--hover); }
+.merge-theirs .changed { background: color-mix(in srgb, var(--incoming) 15%, transparent); }
+.merge-ours .changed { background: color-mix(in srgb, var(--current) 15%, transparent); }
+.merge-result-label { font-size: 10px; padding: 2px 9px 0; }
+textarea.merge-result, textarea.merge-whole {
+  display: block;
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  font-size: 11px;
+  line-height: 1.5;
+  tab-size: 4;
+  white-space: pre;
+  overflow-x: auto;
+  resize: vertical;
+}
+textarea.merge-result { border: 0; border-radius: 0; padding: 2px 6px 4px calc(4ch + 6px); background: var(--canvas); }
+textarea.merge-whole { height: 62vh; resize: none; }
+@media (max-width: 520px) {
+  .merge-sides, .merge.with-base .merge-sides { grid-template-columns: minmax(0, 1fr); }
+  .merge-legend, .merge.with-base .merge-legend { display: none; }
+}
