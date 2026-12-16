@@ -1,0 +1,83 @@
+/* The Git view of a file in Orca's editor tab. */
+html, body.git-view { height: 100%; }
+body.git-view { display: flex; flex-direction: column; overflow: hidden; }
+.gv-bar { display: flex; align-items: center; gap: 10px; padding: 6px 12px; border-bottom: 1px solid var(--line); min-height: 40px; }
+.gv-identity { min-width: 0; flex: 1; }
+.gv-file { font-weight: 640; }
+.gv-summary { display: flex; gap: 8px; font-size: 11px; white-space: nowrap; }
+.gv-tools { gap: 4px; flex: none; }
+.gv-tools button { font-size: 12px; padding: 3px 9px; }
+.gv-tools .icon { width: 26px; height: 26px; flex-basis: 26px; padding: 0; }
+.gv-tools [aria-pressed=true] { background: var(--hover); color: var(--accent); }
+.gv-notice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 12px; font-size: 12px; background: var(--card); border-bottom: 1px solid var(--line); }
+.gv-notice select, .gv-notice input { width: auto; flex: 1; min-width: 160px; font-size: 12px; padding: 3px 6px; }
+.gv-notice.error { border-left: 0; margin: 0; }
+.gv-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  font-family: var(--gv-font, var(--orca-font-mono, ui-monospace, monospace));
+  font-size: var(--gv-size, 13px);
+  line-height: var(--gv-leading, 1.5);
+  tab-size: 4;
+  padding-bottom: 40vh;
+  outline: none;
+}
+.gv-line { display: grid; grid-template-columns: var(--gv-blame, 0px) 4px 6ch minmax(max-content, 1fr); padding-left: 2px; width: max-content; min-width: 100%; }
+.gv-mark { cursor: default; }
+.gv-number { color: var(--subtle); text-align: right; padding-right: 12px; user-select: none; opacity: .8; }
+.gv-text { white-space: pre; padding-right: 24px; }
+.gv-line.add .gv-mark { background: var(--positive); }
+.gv-line.modify .gv-mark { background: #4aa3ff; }
+.gv-line.add .gv-mark, .gv-line.modify .gv-mark, .gv-line.gone .gv-mark { cursor: pointer; }
+.gv-line.add .gv-text { background: color-mix(in srgb, var(--positive) 9%, transparent); }
+.gv-line.modify .gv-text { background: color-mix(in srgb, #4aa3ff 9%, transparent); }
+.gv-line.add .gv-number, .gv-line.modify .gv-number { cursor: pointer; opacity: 1; }
+/* Lines deleted before this one: a wedge on the boundary, as editors draw it. */
+.gv-line.gone .gv-mark { position: relative; }
+.gv-line.gone .gv-mark::after {
+  content: '';
+  position: absolute;
+  top: -4px;
+  left: 0;
+  border: 4px solid transparent;
+  border-left: 6px solid var(--danger);
+}
+.gv-line.gone-below .gv-mark::after { top: auto; bottom: -4px; }
+.gv-line.active .gv-number { color: var(--accent); font-weight: 650; }
+.gv-blame {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  padding: 0 8px 0 12px;
+  font-size: .86em;
+  color: var(--subtle);
+  border-right: 1px solid var(--line);
+  user-select: none;
+}
+.gv-body:not(.blaming) .gv-blame { padding: 0; border: 0; }
+.gv-blame.first { border-top: 1px solid var(--line); }
+.gv-blame.local { color: var(--positive); }
+.gv-peek { border-block: 1px solid var(--accent); background: var(--card); margin-block: 2px; position: sticky; left: 0; }
+.gv-peek-bar { display: flex; align-items: center; gap: 6px; padding: 3px 10px; font: 12px/1.4 var(--orca-font-sans, system-ui, sans-serif); }
+.gv-peek-bar button { font-size: 11px; padding: 2px 8px; }
+.gv-peek-bar .icon { width: 22px; height: 22px; flex-basis: 22px; padding: 0; }
+.gv-peek-code { max-height: 38vh; overflow: auto; border-top: 1px solid var(--line); background: var(--canvas); }
+.gv-peek-code div { white-space: pre; padding: 0 12px 0 calc(6ch + 4px); }
+.gv-peek-code .delete { background: color-mix(in srgb, var(--danger) 14%, transparent); }
+.gv-peek-code .add { background: color-mix(in srgb, var(--positive) 14%, transparent); }
+.gv-conflict { position: sticky; left: 0; margin-block: 2px; border-block: 1px solid var(--line); }
+.gv-conflict-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 3px 10px; background: var(--card); font: 12px/1.4 var(--orca-font-sans, system-ui, sans-serif); }
+.gv-conflict-bar button { font-size: 11px; padding: 2px 8px; }
+.gv-side-title { padding: 1px 12px; font: 11px/1.5 var(--orca-font-sans, system-ui, sans-serif); color: var(--subtle); }
+.gv-side div.gv-code { white-space: pre; padding: 0 12px 0 calc(6ch + 4px); overflow-x: auto; }
+.gv-side.ours { background: color-mix(in srgb, var(--positive) 12%, transparent); }
+.gv-side.ours .gv-side-title { background: color-mix(in srgb, var(--positive) 22%, transparent); }
+.gv-side.theirs { background: color-mix(in srgb, #4aa3ff 12%, transparent); }
+.gv-side.theirs .gv-side-title { background: color-mix(in srgb, #4aa3ff 22%, transparent); }
+.gv-side.base { background: var(--card); }
+.gv-merge { flex: 1; min-height: 0; overflow: auto; padding: 8px 12px; }
+.gv-merge .merge-body { max-height: none; }
+.gv-merge .merge { font-size: 12px; }
+.gv-merge textarea.merge-whole { height: 70vh; }
+.gv-empty { padding: 24px 16px; color: var(--subtle); font: 13px/1.5 var(--orca-font-sans, system-ui, sans-serif); }

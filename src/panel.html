@@ -5,28 +5,73 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Git Workspace</title>
   <link rel="stylesheet" href="./panel.css">
+  <link rel="stylesheet" href="./merge.css">
   <script type="module" src="./panel.mjs"></script>
 </head>
-<body>
+<body class="panel">
   <header class="toolbar">
-    <div class="heading">
-      <span class="brand" aria-hidden="true">⑂</span>
-      <div class="identity">
-        <h1>Git Workspace</h1>
-        <div id="scope-label" class="scope muted">Active Orca workspace</div>
-      </div>
-      <button class="icon" id="refresh" type="button" title="Rescan and refresh" aria-label="Rescan and refresh">↻</button>
-      <button class="icon" id="folder" type="button" title="Choose folder" aria-label="Choose folder">▱</button>
+    <div class="identity">
+      <h1>Git Workspace</h1>
+      <div id="scope-label" class="scope muted">Active Orca workspace</div>
     </div>
-    <nav aria-label="Git views">
-      <button type="button" id="changes" class="tab" aria-pressed="true">Changes</button>
-      <button type="button" id="graph" class="tab" aria-pressed="false">Graph</button>
-    </nav>
+    <button class="icon" id="refresh" type="button" title="Rescan and refresh" aria-label="Rescan and refresh">↻</button>
+    <button class="icon" id="folder" type="button" title="Choose folder" aria-label="Choose folder">▱</button>
+    <button class="icon" id="more" type="button" title="All repositories, clone, settings" aria-label="More actions for all repositories">⋯</button>
   </header>
   <main>
     <div id="notice" aria-live="polite" hidden></div>
-    <div id="overview"></div>
-    <div id="repos"><p class="empty">Finding repositories…</p></div>
+    <section id="repositories" class="pane" open>
+      <header class="pane-head">
+        <button class="pane-toggle" type="button" aria-expanded="true" aria-controls="repositories-body">
+          <h2>Repositories</h2><span id="repositories-count" class="section-count"></span>
+        </button>
+        <span id="repositories-actions" class="pane-actions row"></span>
+      </header>
+      <div id="repositories-body" class="pane-body">
+        <div id="overview"></div>
+        <div id="repos" aria-label="Repositories"><p class="empty">Finding repositories…</p></div>
+      </div>
+    </section>
+    <div id="workspace-details" hidden>
+      <section id="worktrees" class="pane">
+        <header class="pane-head">
+          <button class="pane-toggle" type="button" aria-expanded="false" aria-controls="worktrees-body" title="Worktrees: other folders of the selected repository, each with its own branch checked out">
+            <h2>Worktrees</h2><span id="worktrees-count" class="section-count"></span>
+          </button>
+          <span id="worktrees-scope" class="pane-scope muted truncate"></span>
+          <span class="pane-actions row">
+            <button class="icon" id="worktree-add" type="button" title="New worktree: check out another branch in its own folder" aria-label="New worktree">+</button>
+          </span>
+        </header>
+        <div id="worktrees-body" class="pane-body"></div>
+      </section>
+      <section id="changes" class="pane">
+        <header class="pane-head">
+          <button class="pane-toggle" type="button" aria-expanded="false" aria-controls="changes-pane-body">
+            <h2>Changes</h2><span id="changes-count" class="section-count"></span>
+          </button>
+          <span id="changes-scope" class="pane-scope muted truncate"></span>
+          <span class="pane-actions view-switch" role="group" aria-label="Changed files layout">
+            <button class="icon" id="view-list" type="button" title="View as list" aria-label="View as list" aria-pressed="true">☰</button>
+            <button class="icon" id="view-tree" type="button" title="View as tree" aria-label="View as tree" aria-pressed="false">⊢</button>
+          </span>
+        </header>
+        <div id="changes-pane-body" class="pane-body pane-fixed">
+          <input id="changes-filter" class="file-search" type="text" role="searchbox" autocomplete="off" spellcheck="false"
+            placeholder="Filter changed files" aria-label="Filter changed files, fuzzy" title="Filter the changed files of every repository shown. Letters match in order, words in any order. Esc clears." hidden>
+          <div id="changes-body" class="pane-scroll"></div>
+        </div>
+      </section>
+      <section id="graph" class="pane">
+        <header class="pane-head">
+          <button class="pane-toggle" type="button" aria-expanded="false" aria-controls="graph-body">
+            <h2>Commit graph</h2>
+          </button>
+          <span id="graph-scope" class="pane-scope muted truncate"></span>
+        </header>
+        <div id="graph-body" class="pane-body"></div>
+      </section>
+    </div>
   </main>
   <dialog id="dialog" aria-labelledby="dialog-title">
     <form id="dialog-form">
