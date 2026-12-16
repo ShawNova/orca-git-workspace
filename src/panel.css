@@ -172,6 +172,11 @@ body.panel > main { flex: 1; min-height: 0; display: flex; flex-direction: colum
 #repositories[open], #worktrees[open] { flex: 0 1 auto; max-height: 55%; }
 main:not(:has(#worktrees[open], #changes[open], #graph[open])) #repositories[open] { max-height: none; }
 #changes[open], #graph[open] { flex: 1 1 0; min-height: 132px; }
+#changes[open] > .pane-body, #graph[open] > .pane-body { flex: 1 1 0; }
+/* The graph's filter stays put while its commits scroll. */
+#graph[open] > #graph-body { display: flex; flex-direction: column; overflow: hidden; }
+#graph-body > * { flex: none; }
+#graph-body > .graph-list { flex: 1 1 0; min-height: 0; }
 .pane h2, .list-heading h2 { font-size: 12px; font-weight: 650; }
 .pane-body { padding: 0 4px 7px; }
 .repo-context { flex-wrap: wrap; min-height: 26px; }
@@ -285,7 +290,7 @@ select { min-width: 0; max-width: 100%; padding: 4px; }
 .patch .delete { background: color-mix(in srgb, var(--danger) 12%, transparent); }
 .graph-filters { gap: 6px; padding-bottom: 4px; font-size: 11px; }
 .graph-filters select { flex: 0 1 auto; margin-left: auto; max-width: 60%; font-size: 11px; }
-.graph-list { overflow: auto; max-height: 420px; scrollbar-width: thin; }
+.graph-list { overflow: auto; scrollbar-width: thin; }
 .commit-row { display: flex; align-items: stretch; min-width: 0; min-height: 25px; }
 .commit-rail { position: relative; flex: none; }
 .commit-rail canvas { position: absolute; inset: 0 auto auto 0; }
@@ -343,11 +348,6 @@ select { min-width: 0; max-width: 100%; padding: 4px; }
 .sync-targets strong, .sync-targets span { display: block; }
 .sync-targets span { font-size: 11px; overflow-wrap: anywhere; }
 .upstream { color: var(--warm); }
-#changes-body {
-  max-height: 42vh;
-  overflow: auto;
-  scrollbar-width: thin;
-}
 .change-repo + .change-repo { margin-top: 2px; }
 .change-repo-header { min-height: 27px; gap: 3px; padding-right: 3px; }
 .change-repo-header:hover { background: var(--hover); }

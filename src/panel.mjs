@@ -520,7 +520,7 @@ function renderChanges(body, repo, entry, actions) {
 
   const composer = make('div', 'composer')
   const commitBox = make('textarea')
-  commitBox.placeholder = `Message (⌘/Ctrl+Enter to commit on ${branchLabel(repo)})`
+  commitBox.placeholder = 'Message (⌘/Ctrl+Enter to commit)'
   commitBox.setAttribute('aria-label', 'Commit message for ' + repo.name)
   commitBox.maxLength = 10000
   commitBox.dataset.repo = repo.repo
