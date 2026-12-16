@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Git Workspace</title>
+  <link rel="stylesheet" href="./panel.css">
+  <script type="module" src="./panel.mjs"></script>
+</head>
+<body>
+  <header class="toolbar">
+    <div class="heading">
+      <span class="brand" aria-hidden="true">⑂</span>
+      <div class="identity">
+        <h1>Git Workspace</h1>
+        <div id="scope-label" class="scope muted">Active Orca workspace</div>
+      </div>
+      <button class="icon" id="refresh" type="button" title="Rescan and refresh" aria-label="Rescan and refresh">↻</button>
+      <button class="icon" id="folder" type="button" title="Choose folder" aria-label="Choose folder">▱</button>
+    </div>
+    <nav aria-label="Git views">
+      <button type="button" id="changes" class="tab" aria-pressed="true">Changes</button>
+      <button type="button" id="graph" class="tab" aria-pressed="false">Graph</button>
+    </nav>
+  </header>
+  <main>
+    <div id="notice" aria-live="polite" hidden></div>
+    <div id="overview"></div>
+    <div id="repos"><p class="empty">Finding repositories…</p></div>
+  </main>
+  <dialog id="dialog" aria-labelledby="dialog-title">
+    <form id="dialog-form">
+      <h2 id="dialog-title"></h2>
+      <div id="dialog-content"></div>
+      <div id="dialog-error" class="error" role="alert"></div>
+      <div id="dialog-actions"></div>
+    </form>
+  </dialog>
+</body>
+</html>

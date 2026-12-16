@@ -1,0 +1,45 @@
+{
+  "manifestVersion": 2,
+  "id": "git-workspace",
+  "name": "Git Workspace",
+  "version": "0.1.0",
+  "description": "See every repository’s changes, checked-out branch, sync status and commit graph in one Orca panel.",
+  "license": "MIT",
+  "engines": {
+    "orca": ">=1.4.300"
+  },
+  "execution": "trusted-worker",
+  "main": "src/worker.mjs",
+  "capabilities": [
+    {
+      "kind": "workspace:read"
+    },
+    {
+      "kind": "storage:own"
+    }
+  ],
+  "contributes": {
+    "panels": [
+      {
+        "id": "git-workspace",
+        "title": "Git Workspace",
+        "icon": "branch",
+        "entry": "src/panel.html"
+      }
+    ],
+    "events": [
+      {
+        "on": "workspace.changed"
+      }
+    ],
+    "statusBarItems": [
+      {
+        "id": "branch",
+        "icon": "branch",
+        "alignment": "left",
+        "text": "Git Workspace"
+      }
+    ]
+  },
+  "repository": "https://github.com/ShawNova/orca-git-workspace"
+}
