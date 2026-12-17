@@ -529,3 +529,8 @@ mark { background: color-mix(in srgb, var(--accent) 38%, transparent); color: in
 .pull-target .muted, .pull-target .error { flex: 1; font-size: 11px; }
 .pull-target input[type=checkbox] { flex: none; width: auto; margin: 0; }
 .pull-target .file-name { flex: 0 0 90px; }
+/* The title keeps most of the row; author and branch give way first, and nothing spills over. */
+.pull-row .file-path { flex: 1 1 0; min-width: 0; overflow: hidden; align-items: center; }
+.pull-row .file-path > .truncate { flex: 1 1 auto; min-width: 0; }
+.pull-row .file-path > .file-name { flex: 0 0 auto; max-width: 35%; }
+.pull-row .repo-branch { flex: 0 1 auto; min-width: 0; max-width: 42%; text-align: right; }
