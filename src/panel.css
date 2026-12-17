@@ -503,3 +503,29 @@ textarea.agent-prompt { height: 190px; min-height: 80px; font-size: 12px; }
 mark { background: color-mix(in srgb, var(--accent) 38%, transparent); color: inherit; border-radius: 2px; }
 .change-repo-toggle .worktree-badge { margin-left: 2px; }
 .change-repo-toggle .section-count { margin-left: 2px; }
+
+/* Pull requests. */
+.pull-open { color: var(--positive); }
+.pull-failing, .pull-closed { color: var(--danger); }
+.pull-pending { color: var(--warm); }
+.pull-draft { color: var(--subtle); }
+.pull-merged { color: #b59cff; }
+:root.light .pull-merged { color: #7444c9; }
+.pull-flag { font-size: 10px; font-weight: 600; }
+.pull-number { flex: none; font-weight: 600; }
+.pull-heading { margin: 6px 0 2px; font-size: 11px; font-weight: 600; }
+.pull-branch { margin-bottom: 4px; }
+.pull-create { justify-content: space-between; padding: 2px 0; }
+.pull-details { display: grid; gap: 8px; max-height: 62vh; overflow: auto; }
+.pull-badges { flex-wrap: wrap; font-size: 11px; }
+.pull-body { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); }
+.pull-section summary { cursor: pointer; font-size: 12px; }
+.pull-check { font-size: 12px; padding: 1px 0; }
+.pull-comment { display: grid; gap: 3px; margin-top: 6px; font-size: 11px; }
+.pull-targets { display: grid; gap: 3px; max-height: 32vh; overflow: auto; }
+.pull-target { font-size: 12px; }
+.pull-target .file-name { flex: 0 1 auto; min-width: 70px; }
+.pull-target select { flex: 0 1 140px; min-width: 0; padding: 2px 4px; }
+.pull-target .muted, .pull-target .error { flex: 1; font-size: 11px; }
+.pull-target input[type=checkbox] { flex: none; width: auto; margin: 0; }
+.pull-target .file-name { flex: 0 0 90px; }

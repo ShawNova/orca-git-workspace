@@ -45,6 +45,18 @@
         </header>
         <div id="worktrees-body" class="pane-body"></div>
       </section>
+      <section id="pulls" class="pane">
+        <header class="pane-head">
+          <button class="pane-toggle" type="button" aria-expanded="false" aria-controls="pulls-body" title="Pull requests on GitHub: of each branch shown, or all open ones of the selected repository">
+            <h2>Pull requests</h2><span id="pulls-count" class="section-count"></span>
+          </button>
+          <span id="pulls-scope" class="pane-scope muted truncate"></span>
+          <span class="pane-actions row">
+            <button class="icon" id="pull-add" type="button" title="New pull request: of the selected repository's branch, or of one branch across repositories" aria-label="New pull request">+</button>
+          </span>
+        </header>
+        <div id="pulls-body" class="pane-body"></div>
+      </section>
       <section id="changes" class="pane">
         <header class="pane-head">
           <button class="pane-toggle" type="button" aria-expanded="false" aria-controls="changes-pane-body">

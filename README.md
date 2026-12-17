@@ -9,7 +9,7 @@
 In Orca, open **Settings → Plugins → Add plugin → From a Git URL** and enter:
 
 ```
-https://github.com/ShawNova/orca-git-workspace/releases/tag/v1.0.1
+https://github.com/ShawNova/orca-git-workspace/releases/tag/v1.1.0
 ```
 
 Requires Orca 1.4.300 and Git 2.36, or newer.
@@ -33,6 +33,12 @@ One fuzzy filter for all repositories. Stage by file, folder, hunk or line, and 
 ![The menu acting on all repositories, a pull by rebase for a diverged branch, and the worktrees of a repository](images/sync-worktrees.png)
 
 Fetch, pull, push or sync everything at once. Rebase or merge a diverged branch. Keep other branches as worktrees, Orca's included.
+
+### Pull requests for every repository
+
+Each repository shows the pull request of its branch, with its checks. Open one for a single branch, or one per repository for a branch they share, linked to each other. Read the description, checks and diff, merge, or check a pull request out in a worktree workspace where an agent reviews it.
+
+Uses the [GitHub CLI](https://cli.github.com): install it and run `gh auth login` once.
 
 ### Made for Orca workspaces and agents
 
@@ -94,6 +100,13 @@ Git runs on your machine with your credentials. The plugin sends no telemetry.
 - Bulk sync only fast-forwards and pushes. Diverged branches are left for Pull (Rebase) or Pull (Merge).
 - Force Push asks first and uses `--force-with-lease`.
 - Auto Fetch is off by default.
+
+**Pull requests**
+
+- Works with GitHub and GitHub Enterprise through `gh`, which keeps your sign-in; the plugin stores no token.
+- A fork opens its pull requests against the remote named `upstream`.
+- Creating a pull request publishes or pushes the branch first. Merging merges only the commit you saw, and deletes the branch on GitHub alone, never your local branch or worktree.
+- Pull request states refresh at most once a minute, or on Refresh.
 
 **Git view**
 

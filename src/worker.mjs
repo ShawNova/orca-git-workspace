@@ -1,6 +1,7 @@
 import path from 'node:path'
 import { realpath } from 'node:fs/promises'
 import { blobOID } from './diff.mjs'
+import { available as ghAvailable, branchPull, createPull, editBody, fetchPull, listPulls, mergePull, pullDetails, pullDiff, pullDraft, target as githubTarget } from './github.mjs'
 import { denial, normalizeRules, protects, review } from './guard.mjs'
 import { acceptConflictSide, addWorktree, applyPartialDiff, blameLines, branches, changeRemote, changeWorktree, clonePlan, cloneRepository, commitDetails, completeMerge, conflictVersions, discover, fileBaseline, fileBlame, fileDiff, fileHistory, filePath, findByContent, git, history, ignoreFiles, initRepository, mergeDocument, operation, parallel, references, remotes, stageHunk, stashes, status, sync, withLineStats, worktreeIdentity, worktrees } from './git.mjs'
 
@@ -716,6 +717,114 @@ export default function activate(orca) {
     if (!can('terminal.focus') || typeof input?.terminal !== 'string') throw new Error('This plugin has no access to show terminals.')
     return orca.host.call('terminal.focus', { terminalId: input.terminal })
   })
+
+  // Pull requests go through the GitHub CLI. The branch of each repository is asked about once a minute at most.
+  const pulls = new Map()
+  const pullKey = (repo, branch) => repo + '\0' + branch
+  const forget = repo => { for (const key of pulls.keys()) if (key.startsWith(repo + '\0')) pulls.delete(key) }
+  const pullNumber = input => {
+    if (!Number.isSafeInteger(input?.number) || input.number < 1) throw new Error('Invalid pull request number.')
+    return input.number
+  }
+
+  orca.panels.handle('pr.statuses', async input => {
+    const scanned = await allowed(input)
+    if (!await ghAvailable()) return { available: false, results: {} }
+    const targets = Array.isArray(input.targets) ? input.targets.slice(0, 200) : []
+    if (targets.some(item => !scanned.paths.includes(item?.repo) || typeof item.branch !== 'string' || !item.branch)) throw new Error('Invalid repositories.')
+    const results = {}
+    let signIn = ''
+    await parallel(targets, 4, async ({ repo, branch }) => {
+      const key = pullKey(repo, branch)
+      const known = pulls.get(key)
+      if (known && !input.force && Date.now() - known.time < 60_000) {
+        results[repo] = known.value
+        return
+      }
+      if (signIn) return
+      try {
+        const value = await branchPull(repo, branch)
+        pulls.set(key, { time: Date.now(), value })
+        results[repo] = value
+      } catch (error) {
+        if (error.code === 'auth') signIn = message(error)
+        else results[repo] = { error: message(error) }
+      }
+    })
+    if (pulls.size > 400) pulls.delete(pulls.keys().next().value)
+    return { available: true, signIn, results }
+  })
+  orca.panels.handle('pr.list', async input => listPulls(await inclusion(input)))
+  orca.panels.handle('pr.details', async input => pullDetails(await inclusion(input), pullNumber(input)))
+  orca.panels.handle('pr.diff', async input => {
+    const repo = await inclusion(input)
+    if (input.name !== undefined && (typeof input.name !== 'string' || input.name.length > 4096)) throw new Error('Invalid file.')
+    return pullDiff(repo, pullNumber(input), input.name)
+  })
+  orca.panels.handle('pr.draft', async input => {
+    const repo = await inclusion(input)
+    const snapshot = await status(repo)
+    if (!snapshot.branch) throw new Error('Check out a branch to open a pull request.')
+    const draft = await pullDraft(repo, snapshot.branch)
+    return { ...draft, branch: snapshot.branch, oid: snapshot.oid, upstream: snapshot.upstream, ahead: snapshot.ahead, behind: snapshot.behind, changed: snapshot.changed }
+  })
+  orca.panels.handle('pr.create', async input => useRepo(await inclusion(input), async repo => {
+    const snapshot = await status(repo)
+    if (!snapshot.branch || snapshot.branch !== input.branch || snapshot.oid !== input.oid) throw new Error('HEAD changed. Review the pull request again.')
+    if (snapshot.ahead && snapshot.behind) throw new Error(`${snapshot.branch} and ${snapshot.upstream} have diverged. Pull first, then open the pull request.`)
+    if (snapshot.branch === input.base) throw new Error('Choose a base branch other than the branch itself.')
+    const where = await githubTarget(repo, snapshot.branch)
+    if (!where) throw new Error('This repository has no GitHub remote.')
+    // The branch goes up first, as GitHub only opens pull requests of branches it has.
+    const ref = 'refs/heads/' + snapshot.branch
+    if (!snapshot.upstream) {
+      await git(repo, ['-c', 'push.followTags=false', 'push', '--recurse-submodules=no', '--set-upstream', '--', where.pushRemote, ref + ':' + ref], { timeout: 120_000 })
+    } else if (snapshot.ahead) {
+      await git(repo, ['-c', 'push.followTags=false', 'push', '--recurse-submodules=no'], { timeout: 120_000 })
+    }
+    const created = await createPull(repo, { branch: snapshot.branch, base: input.base, title: input.title, body: input.body, draft: input.draft === true })
+    forget(repo)
+    nudge('pull')
+    await refreshBar()
+    return created
+  }))
+  orca.panels.handle('pr.editBody', async input => {
+    const repo = await inclusion(input)
+    await editBody(repo, pullNumber(input), input.body)
+    return { done: true }
+  })
+  orca.panels.handle('pr.merge', async input => {
+    const repo = await inclusion(input)
+    const result = await mergePull(repo, pullNumber(input), { method: input.method, head: input.head, deleteBranch: input.deleteBranch === true })
+    forget(repo)
+    nudge('pull')
+    return result
+  })
+  orca.panels.handle('pr.review', async input => useRepo(await inclusion(input), async repo => {
+    const id = pullNumber(input)
+    let fetched
+    try {
+      fetched = await fetchPull(repo, id, await branches(repo))
+    } catch (error) {
+      if (error.worktree) return { existing: error.worktree }
+      throw error
+    }
+    const agent = typeof input.agent === 'string' ? input.agent : ''
+    const prompt = typeof input.prompt === 'string' ? input.prompt.trim().slice(0, 8000) : ''
+    let result
+    if (input.workspace === true) {
+      if (!can('workspace.create') || typeof input.project !== 'string') throw new Error('This plugin cannot create Orca workspaces here.')
+      if (agent && (!can('agent.launch') || !agentKinds.includes(agent))) throw new Error('That agent cannot be started from this plugin.')
+      const created = await orca.host.call('workspace.create', { projectId: input.project, name: `review-pr-${id}`, baseBranch: fetched.branch,
+        ...(agent ? { agent, ...(prompt ? { prompt } : {}) } : {}), open: input.open === true })
+      result = { workspace: created.workspaceId, terminal: created.terminalId || '' }
+    } else {
+      const folder = path.join(path.dirname(repo), `${path.basename(repo)}-pr-${id}`)
+      result = { path: (await addWorktree(repo, { target: folder, branch: fetched.branch })).path }
+    }
+    scans.delete(input.folder)
+    return { ...result, branch: fetched.branch }
+  }))
 
   orca.panels.handle('guard.get', async () => ({ rules: rules || normalizeRules(await orca.storage.get(guardKey)), blocked, available: Boolean(orca.hooks) }))
   orca.panels.handle('guard.set', async input => {

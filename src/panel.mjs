@@ -6,9 +6,9 @@ import { patchLines, sideBySideRows } from './patch.mjs'
 
 const request = (name, data = {}) => window.orca.plugin.request(name, data, { timeoutMs: 60_000 })
 const state = { snapshot: null, selected: null, selection: new Set(), changedOnly: false, expanded: new Set(), cache: new Map(),
-  fileView: 'list', fileQuery: '', smartCommit: false, agentKind: 'claude', job: null, refreshing: false, again: false, error: '' }
+  fileView: 'list', fileQuery: '', smartCommit: false, pulls: { available: null, signIn: '', results: {}, time: 0, loading: false }, agentKind: 'claude', job: null, refreshing: false, again: false, error: '' }
 const dialog = byId('dialog')
-const panes = ['repositories', 'worktrees', 'changes', 'graph']
+const panes = ['repositories', 'worktrees', 'pulls', 'changes', 'graph']
 let rememberPanes = false
 for (const id of panes) {
   const pane = byId(id)
@@ -113,6 +113,7 @@ async function refresh(rescan = false, reloadDetails = false) {
     }
     if (different || jobChanged || reloadDetails) render()
     else renderNotice()
+    void loadPulls(rescan)
     if (job?.pending) scheduleJobPoll()
   } catch (error) {
     fail(error)
@@ -281,6 +282,8 @@ function renderRepo(repo) {
       ].filter(Boolean).join(', ')
       flag(String(repo.changed), details || repo.changed + ' changed files', 'change-count')
     }
+    const pull = pullOf(repo)
+    if (pull) flag('#' + pull.number, pullSummary(pull), 'pull-flag ' + pullTone(pull))
     if (repo.behind) flag('↓' + repo.behind, repo.behind + ' incoming commits', 'down')
     if (repo.ahead) flag('↑' + repo.ahead, repo.ahead + ' outgoing commits', 'up')
     if (repo.ahead && repo.behind) labels.push('Branches diverged')
@@ -348,6 +351,7 @@ async function load(repo, entry, kind) {
 
 function renderBody(repo) {
   renderWorktreesPane(repo)
+  renderPullsPane(repo)
   renderChangesPane()
   renderGraphPane(repo)
 }
@@ -2147,10 +2151,11 @@ byId('changes-filter').addEventListener('keydown', event => {
   event.target.value = state.fileQuery = ''
   renderChangesPane()
 })
-for (const pane of ['changes', 'worktrees', 'graph']) {
+for (const pane of ['changes', 'worktrees', 'pulls', 'graph']) {
   byId(pane).addEventListener('toggle', () => {
     if (pane === 'changes') renderChangesPane()
     else if (pane === 'worktrees') renderWorktreesPane(selected())
+    else if (pane === 'pulls') renderPullsPane(selected())
     else renderGraphPane(selected())
   })
 }
@@ -2286,6 +2291,11 @@ function summaryAction(id, run) {
 }
 summaryAction('view-list', () => setFileView('list'))
 summaryAction('view-tree', () => setFileView('tree'))
+summaryAction('pull-add', () => {
+  const repo = selected()
+  if (repo && !repo.error) void openPullRequest(repo)
+  else createPullRequests()
+})
 summaryAction('worktree-add', () => {
   const repo = selected()
   if (repo && !repo.error) void createWorktree(repo)
@@ -2316,4 +2326,543 @@ if (window.orca?.plugin) {
   })
 } else {
   byId('repos').replaceChildren(make('p', 'empty', 'Open this panel in Orca to access Git repositories.'))
+}
+
+// Pull requests, through the GitHub CLI on the Orca host.
+const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`
+const pullStates = { OPEN: 'Open', MERGED: 'Merged', CLOSED: 'Closed' }
+const reviewStates = { APPROVED: 'Approved', CHANGES_REQUESTED: 'Changes requested', REVIEW_REQUIRED: 'Review required' }
+
+function pullOf(repo) {
+  const result = state.pulls.results[repo.repo]
+  return result?.pull && result.pull.headRefName === repo.branch ? result.pull : null
+}
+
+function pullTone(pull) {
+  if (pull.state === 'MERGED') return 'pull-merged'
+  if (pull.state === 'CLOSED') return 'pull-closed'
+  if (pull.isDraft) return 'pull-draft'
+  return pull.checks.fail ? 'pull-failing' : pull.checks.pending ? 'pull-pending' : 'pull-open'
+}
+
+function checksText(checks) {
+  const parts = [[checks.pass, 'passed'], [checks.fail, 'failing'], [checks.pending, 'pending']].filter(([count]) => count)
+  return parts.length ? 'Checks: ' + parts.map(([count, label]) => `${count} ${label}`).join(', ') : 'No checks'
+}
+
+function pullSummary(pull) {
+  return [`Pull request #${pull.number}: ${pull.title}`, (pull.isDraft && pull.state === 'OPEN' ? 'Draft' : pullStates[pull.state]) +
+    ` · ${pull.headRefName} → ${pull.baseRefName}`, reviewStates[pull.reviewDecision] || '', checksText(pull.checks)].filter(Boolean).join('\n')
+}
+
+let pullsTimer
+async function loadPulls(force = false) {
+  const snapshot = state.snapshot
+  const pulls = state.pulls
+  if (!snapshot?.folder || pulls.loading || pulls.available === false && !force) return
+  if (!force && Date.now() - pulls.time < 60_000 && pulls.folder === snapshot.folder) return
+  const targets = snapshot.repos.filter(repo => repo.branch && !repo.error).map(repo => ({ repo: repo.repo, branch: repo.branch }))
+  if (!targets.length) return
+  pulls.loading = true
+  try {
+    const result = await request('pr.statuses', { folder: snapshot.folder, targets, force })
+    if (state.snapshot?.folder !== snapshot.folder) return
+    const before = JSON.stringify([pulls.available, pulls.signIn, pulls.results])
+    if (pulls.folder !== snapshot.folder) pulls.results = {}
+    Object.assign(pulls, { available: result.available, signIn: result.signIn || '', folder: snapshot.folder, time: Date.now() })
+    Object.assign(pulls.results, result.results)
+    if (before !== JSON.stringify([pulls.available, pulls.signIn, pulls.results])) renderPullBadges()
+  } catch (error) {
+    pulls.time = Date.now()
+    pulls.error = errorText(error)
+  } finally {
+    pulls.loading = false
+  }
+  clearTimeout(pullsTimer)
+  pullsTimer = setTimeout(() => { if (!document.hidden) void loadPulls() }, 61_000)
+}
+
+// Statuses arrive after the rows, so only the rows and the pane are redrawn.
+function renderPullBadges() {
+  for (const row of [...byId('repos').children]) {
+    const repo = state.snapshot?.repos.find(item => item.repo === row.dataset?.repo)
+    if (repo) row.replaceWith(renderRepo(repo))
+  }
+  renderPullsPane(selected())
+}
+
+function openExternal(url) {
+  Promise.resolve(window.orca.shell?.openExternal(url)).catch(fail)
+}
+
+function pullRow(repo, pull, showRepo = false) {
+  const row = make('div', 'file row pull-row')
+  const label = button('', () => void showPull(repo, pull.number), { cls: 'file-open' })
+  label.title = pullSummary(pull)
+  const name = make('span', 'file-path grow')
+  if (showRepo) name.append(make('span', 'file-name truncate', repo.name))
+  name.append(make('span', 'pull-number ' + pullTone(pull), '#' + pull.number), make('span', 'truncate' + (showRepo ? ' muted' : ''), pull.title))
+  const detail = make('span', 'repo-branch mono truncate', showRepo ? pullStates[pull.state] === 'Open' ? (pull.isDraft ? 'Draft' : checksIcon(pull.checks)) : pullStates[pull.state]
+    : `${pull.author ? pull.author + ' · ' : ''}${pull.headRefName}`)
+  label.append(name, detail)
+  const tools = make('span', 'file-tools row')
+  if (pull.url) tools.append(button('↗', () => openExternal(pull.url), { cls: 'icon file-icon', title: 'Open on GitHub' }))
+  row.append(label, tools)
+  return row
+}
+
+function checksIcon(checks) {
+  return checks.fail ? '× ' + checks.fail : checks.pending ? '… ' + checks.pending : checks.pass ? '✓ ' + checks.pass : 'Open'
+}
+
+function renderPullsPane(repo) {
+  const body = byId('pulls-body')
+  const pulls = state.pulls
+  const shown = shownRepos().filter(item => !item.error)
+  const branchPulls = shown.map(item => [item, pullOf(item)]).filter(([, pull]) => pull)
+  const entry = repo && !repo.error ? cached(repo) : null
+  byId('pulls-count').textContent = entry?.pullList ? String(entry.pullList.pulls.length) : branchPulls.length ? String(branchPulls.length) : ''
+  byId('pulls-scope').textContent = repo?.name || ''
+  byId('pull-add').disabled = pulls.available === false || Boolean(repo && (repo.error || !repo.branch))
+  body.replaceChildren()
+  if (!byId('pulls').open) return
+  if (pulls.available === false) {
+    body.append(make('p', 'empty', 'Pull requests need the GitHub CLI (gh) on this computer, signed in with `gh auth login`.'),
+      button('Get the GitHub CLI', () => openExternal('https://cli.github.com'), { cls: 'quiet-button' }))
+    return
+  }
+  if (pulls.signIn) {
+    body.append(make('p', 'empty', pulls.signIn), button('Try Again', () => void loadPulls(true), { cls: 'quiet-button' }))
+    return
+  }
+  if (!entry) {
+    if (pulls.available === null) body.append(make('p', 'empty', 'Reading pull requests…'))
+    else if (!branchPulls.length) body.append(make('p', 'empty', 'No branch shown has a pull request. Click a repository to see all of its open ones.'))
+    else for (const [item, pull] of branchPulls) body.append(pullRow(item, pull, true))
+    const footer = make('div', 'worktree-actions row')
+    footer.append(button('+ Pull requests for a branch…', () => createPullRequests(), { cls: 'quiet-button',
+      title: 'Open one pull request in each repository that has the same branch, linked to each other' }))
+    body.append(footer)
+    return
+  }
+  const result = pulls.results[repo.repo]
+  const own = pullOf(repo)
+  const head = make('div', 'pull-branch')
+  if (result?.github === false) head.append(make('p', 'empty', 'This repository has no GitHub remote.'))
+  else if (result?.error) head.append(make('p', 'error', result.error))
+  else if (own) head.append(make('h3', 'pull-heading muted', 'This branch'), pullRow(repo, own))
+  else if (repo.branch && !/^(main|master|trunk)$/.test(repo.branch)) {
+    const line = make('div', 'row pull-create')
+    line.append(make('span', 'grow muted truncate', `No pull request for ${repo.branch}.`),
+      button('Create Pull Request…', () => void openPullRequest(repo), { cls: 'quiet-button', disabled: busy(repo) }))
+    head.append(line)
+  }
+  body.append(head)
+  if (result?.github === false) return
+  body.append(make('h3', 'pull-heading muted', 'Open pull requests'))
+  if (!entry.pullList) {
+    body.append(make('p', entry.pullListError ? 'error' : 'empty', entry.pullListError || 'Reading pull requests…'))
+    if (!entry.pullListError && !entry.pullListLoading) void loadPullList(repo, entry)
+    return
+  }
+  if (!entry.pullList.pulls.length) body.append(make('p', 'empty', 'None.'))
+  for (const pull of entry.pullList.pulls) body.append(pullRow(repo, pull))
+  const footer = make('div', 'worktree-actions row')
+  footer.append(button('Reload', () => {
+    entry.pullList = null
+    void loadPulls(true)
+    renderPullsPane(repo)
+  }, { cls: 'quiet-button', title: 'Ask GitHub again' }))
+  body.append(footer)
+}
+
+async function loadPullList(repo, entry) {
+  entry.pullListLoading = true
+  try {
+    entry.pullList = await request('pr.list', dataFor(repo))
+    entry.pullListError = ''
+  } catch (error) {
+    entry.pullListError = errorText(error)
+  } finally {
+    entry.pullListLoading = false
+    if (state.selected === repo.repo) renderPullsPane(current(repo) || repo)
+  }
+}
+
+function forgetPulls(repo) {
+  state.pulls.time = 0
+  if (repo) cached(repo).pullList = null
+}
+
+async function showPull(repo, number) {
+  const wrapper = make('div', 'pull-details')
+  wrapper.append(make('p', 'muted', 'Reading the pull request…'))
+  showDialog(`#${number} · ${repo.name}`, wrapper, [], true)
+  let pull
+  try {
+    pull = await request('pr.details', { ...dataFor(repo), number })
+  } catch (error) {
+    if (wrapper.isConnected) wrapper.replaceChildren(make('p', 'error', errorText(error)))
+    return
+  }
+  if (!wrapper.isConnected) return
+  const open = pull.state === 'OPEN'
+  byId('dialog-title').textContent = `#${pull.number} ${pull.title}`
+  const meta = make('p', 'repo-meta mono')
+  meta.textContent = [pull.slug, pull.author, `${pull.headRefName} → ${pull.baseRefName}`,
+    `${pull.changedFiles} files +${pull.additions} −${pull.deletions}`].filter(Boolean).join(' · ')
+  const badges = make('div', 'row pull-badges')
+  badges.append(make('span', 'pull-number ' + pullTone(pull), pull.isDraft && open ? 'Draft' : pullStates[pull.state]))
+  if (reviewStates[pull.reviewDecision]) badges.append(make('span', pull.reviewDecision === 'APPROVED' ? 'up' : 'warn', reviewStates[pull.reviewDecision]))
+  if (open && pull.mergeable === 'CONFLICTING') badges.append(make('span', 'error', 'Conflicts with ' + pull.baseRefName))
+  for (const label of pull.labels) badges.append(make('span', 'worktree-badge', label))
+  wrapper.replaceChildren(meta, badges)
+  if (pull.checks.list.length) {
+    const checks = make('details', 'pull-section')
+    checks.open = Boolean(pull.checks.fail)
+    checks.append(make('summary', '', checksText(pull.checks)))
+    for (const check of pull.checks.list) {
+      const line = make('div', 'row pull-check')
+      line.append(make('span', { pass: 'up', fail: 'error', pending: 'warn' }[check.outcome], { pass: '✓', fail: '×', pending: '…' }[check.outcome]),
+        make('span', 'grow truncate', check.name))
+      if (check.url) line.append(button('↗', () => openExternal(check.url), { cls: 'icon file-icon', title: 'Open the check' }))
+      checks.append(line)
+    }
+    wrapper.append(checks)
+  }
+  if (pull.reviews.length) {
+    wrapper.append(make('p', 'repo-meta', 'Reviews: ' + pull.reviews.map(review => `${review.login} (${review.state.toLowerCase().replace(/_/g, ' ')})`).join(', ')))
+  }
+  wrapper.append(make('div', 'pull-body', pull.body.trim() || 'No description.'))
+  if (pull.commentCount) {
+    const comments = make('details', 'pull-section')
+    comments.append(make('summary', '', plural(pull.commentCount, 'comment', 'comments') + (pull.commentCount > pull.comments.length ? ` · newest ${pull.comments.length}` : '')))
+    for (const comment of pull.comments) {
+      const item = make('div', 'pull-comment')
+      item.append(make('div', 'muted', comment.author + ' · ' + new Date(comment.createdAt).toLocaleString()), make('div', 'pull-body', comment.body))
+      comments.append(item)
+    }
+    wrapper.append(comments)
+  }
+  const actions = [
+    button(`Files · ${pull.changedFiles}`, () => void showPreview(repo, `#${pull.number} ${pull.title}`, 'pr.diff', { number: pull.number }, { label: `pull request #${pull.number} → ${pull.baseRefName}` })),
+    button('Open on GitHub', () => openExternal(pull.url))
+  ]
+  if (open) actions.push(button('Review in Worktree…', () => void reviewPull(repo, pull), { title: 'Check the pull request out in its own worktree, optionally as an Orca workspace with an agent reviewing it' }))
+  if (open && !pull.isDraft) actions.push(submit('Merge…', async () => mergePull(repo, pull)))
+  byId('dialog-actions').replaceChildren(...actions, button('Close', () => dialog.close()))
+}
+
+function mergePull(repo, pull) {
+  const wrapper = make('div', 'stash-form')
+  const method = make('select')
+  method.setAttribute('aria-label', 'Merge method')
+  for (const [value, text] of [['merge', 'Create a merge commit'], ['squash', 'Squash and merge'], ['rebase', 'Rebase and merge']]) {
+    const option = make('option', '', text)
+    option.value = value
+    method.append(option)
+  }
+  const remove = make('input')
+  remove.type = 'checkbox'
+  remove.checked = !pull.isCrossRepository
+  remove.disabled = pull.isCrossRepository
+  const removeLabel = make('label', 'stash-index row')
+  removeLabel.append(remove, `Delete the branch ${pull.headRefName} on GitHub afterwards`)
+  const warnings = [
+    pull.checks.fail && plural(pull.checks.fail, 'check is', 'checks are') + ' failing.',
+    pull.checks.pending && plural(pull.checks.pending, 'check has', 'checks have') + ' not finished.',
+    pull.reviewDecision && pull.reviewDecision !== 'APPROVED' && reviewStates[pull.reviewDecision] + '.',
+    pull.mergeable === 'CONFLICTING' && `It conflicts with ${pull.baseRefName}.`
+  ].filter(Boolean)
+  wrapper.append(make('p', 'repo-meta', `Merge #${pull.number} into ${pull.baseRefName} of ${pull.slug}. Only the commit shown, ${pull.headRefOid.slice(0, 8)}, is merged: if someone pushes meanwhile, nothing happens.`))
+  if (warnings.length) wrapper.append(make('p', 'warn', warnings.join(' ')))
+  wrapper.append(method, removeLabel, make('p', 'muted', 'Your local branches and worktrees are left as they are.'))
+  showDialog(`Merge #${pull.number} · ${repo.name}`, wrapper, [submit('Merge Pull Request', async () => {
+    const result = await request('pr.merge', { ...dataFor(repo), number: pull.number, method: method.value, head: pull.headRefOid, deleteBranch: remove.checked })
+    forgetPulls(repo)
+    const done = make('div', 'stash-form')
+    done.append(make('p', 'repo-meta', `#${pull.number} was merged into ${pull.baseRefName}.${result.deleted ? ` ${pull.headRefName} was deleted on GitHub.` : ''}`))
+    const local = state.snapshot?.repos.filter(item => item.family && item.family === repo.family && item.branch === pull.headRefName)
+    if (local?.length) done.append(make('p', 'muted', `${pull.headRefName} is still checked out in ${local.map(item => item.name).join(', ')}. Switch to ${pull.baseRefName} and pull when you are done with it.`))
+    showDialog(`Merged #${pull.number}`, done, [button('Open on GitHub', () => openExternal(pull.url))])
+    void refresh(false, true)
+    void loadPulls(true)
+  })])
+}
+
+function reviewPrompt(pull) {
+  return [`Review pull request #${pull.number} "${pull.title}" of ${pull.slug} (${pull.headRefName} → ${pull.baseRefName}). This worktree has its head checked out.`, '',
+    `Read it with \`gh pr view ${pull.number} -R ${pull.slug}\` and \`gh pr diff ${pull.number} -R ${pull.slug}\`, look at the code around each change, and run the project's checks if they are quick.`, '',
+    'Report, most serious first: bugs, behaviour changes that look unintended, security problems, missing tests, and unclear code. Point at files and lines.', '',
+    'Do not push, comment on GitHub, approve or merge. Stop when the report is written so I can read it.'].join('\n')
+}
+
+async function reviewPull(repo, pull) {
+  const wrapper = make('div', 'stash-form')
+  wrapper.append(make('p', 'muted', 'Reading worktrees…'))
+  showDialog(`Review #${pull.number} · ${repo.name}`, wrapper, [], true)
+  let trees
+  try {
+    trees = cached(repo).trees || await request('repo.worktrees', dataFor(repo))
+  } catch (error) {
+    if (wrapper.isConnected) wrapper.replaceChildren(make('p', 'error', errorText(error)))
+    return
+  }
+  if (!wrapper.isConnected) return
+  const host = state.snapshot?.host || {}
+  const canWorkspace = Boolean(trees.project && host.createWorkspace)
+  const managed = make('input')
+  managed.type = 'checkbox'
+  managed.checked = canWorkspace
+  const managedLabel = make('label', 'stash-index row')
+  managedLabel.append(managed, `Create as an Orca workspace in ${trees.project?.name || ''}`)
+  const agent = agentPicker('Do not start an agent')
+  agent.value = host.launchAgent ? state.agentKind : ''
+  const task = make('textarea', 'agent-prompt')
+  task.setAttribute('aria-label', 'Task for the agent')
+  task.maxLength = 8000
+  task.value = reviewPrompt(pull)
+  const hint = make('p', 'repo-meta')
+  const launch = make('div', 'stash-form')
+  launch.append(agent, task)
+  const folder = repo.repo.replace(/\/[^/]+$/, '') + '/' + repo.name + '-pr-' + pull.number
+  function sync() {
+    launch.hidden = !managed.checked || !host.launchAgent
+    task.hidden = !agent.value
+    hint.textContent = managed.checked
+      ? `Fetches the pull request into pr/${pull.number}, and Orca makes a workspace review-pr-${pull.number} from it.` + (agent.value ? ` ${agent.value} starts there and reviews it.` : '')
+      : `Fetches the pull request into pr/${pull.number} and checks it out in ${folder}.`
+  }
+  managed.addEventListener('change', sync)
+  agent.addEventListener('change', sync)
+  wrapper.replaceChildren(hint)
+  if (canWorkspace) wrapper.append(managedLabel, launch)
+  sync()
+  showDialog(`Review #${pull.number} · ${repo.name}`, wrapper, [submit(managed.checked && agent.value ? 'Start Review' : 'Check Out', async () => {
+    if (managed.checked && agent.value && !task.value.trim()) throw new Error('Write the task for the agent, or choose not to start one.')
+    const result = await request('pr.review', { ...dataFor(repo), number: pull.number, workspace: managed.checked,
+      ...(managed.checked ? { project: trees.project.id } : {}), ...(managed.checked && agent.value ? { agent: agent.value, prompt: task.value } : {}) })
+    const done = make('div', 'stash-form')
+    if (result.existing) done.append(make('p', 'repo-meta', `pr/${pull.number} is already checked out at ${result.existing}.`))
+    else if (result.workspace) done.append(make('p', 'repo-meta', `The workspace review-pr-${pull.number} is ready.` + (agent.value ? ` ${agent.value} is reviewing #${pull.number} there.` : '')))
+    else done.append(make('p', 'repo-meta', `#${pull.number} is checked out at ${result.path}.`))
+    const actions = []
+    if (result.workspace && host.openWorkspace) actions.push(button('Open Workspace', () => { dialog.close(); void openWorkspace(result.workspace) }))
+    if (result.terminal && host.focusTerminal) actions.push(button('Show Agent', () => void request('agent.focus', { terminal: result.terminal }).catch(fail)))
+    showDialog(`Review #${pull.number} · ${repo.name}`, done, actions)
+    cached(repo).trees = null
+    void refresh(true, true)
+  })], true)
+}
+
+function pullForm(draft) {
+  const base = make('select')
+  base.setAttribute('aria-label', 'Base branch')
+  for (const name of draft.bases.length ? draft.bases : [draft.base].filter(Boolean)) {
+    const option = make('option', '', 'Into ' + name)
+    option.value = name
+    base.append(option)
+  }
+  base.value = draft.base
+  const title = make('input')
+  title.setAttribute('aria-label', 'Title')
+  title.placeholder = 'Title'
+  title.maxLength = 256
+  title.value = draft.title
+  const body = make('textarea', 'agent-prompt')
+  body.setAttribute('aria-label', 'Description')
+  body.placeholder = 'Description (Markdown)'
+  body.maxLength = 30_000
+  body.value = draft.body
+  const asDraft = make('input')
+  asDraft.type = 'checkbox'
+  const draftLabel = make('label', 'stash-index row')
+  draftLabel.append(asDraft, 'Open as a draft')
+  return { base, title, body, asDraft, draftLabel }
+}
+
+function pushNote(draft) {
+  if (!draft.upstream) return `Publishes ${draft.branch} to ${draft.pushRemote} first.`
+  if (draft.ahead) return `Pushes ${draft.ahead} ${draft.ahead === 1 ? 'commit' : 'commits'} to ${draft.upstream} first.`
+  return ''
+}
+
+async function openPullRequest(repo) {
+  const wrapper = make('div', 'stash-form')
+  wrapper.append(make('p', 'muted', 'Reading the branch…'))
+  showDialog('New pull request · ' + repo.name, wrapper, [], true)
+  let draft
+  try {
+    draft = await request('pr.draft', dataFor(repo))
+    if (!draft.github) throw new Error('This repository has no GitHub remote.')
+  } catch (error) {
+    if (wrapper.isConnected) wrapper.replaceChildren(make('p', 'error', errorText(error)))
+    return
+  }
+  if (!wrapper.isConnected) return
+  const existing = pullOf(repo)
+  if (draft.branch === draft.base) {
+    wrapper.replaceChildren(make('p', 'repo-meta', `${draft.branch} is the default branch of ${draft.slug}. Create a branch for the change first, then open its pull request.`))
+    return
+  }
+  if (existing?.state === 'OPEN') {
+    wrapper.replaceChildren(make('p', 'repo-meta', `${draft.branch} already has the open pull request #${existing.number}.`))
+    byId('dialog-actions').prepend(button('Show It', () => void showPull(repo, existing.number)))
+    return
+  }
+  const form = pullForm(draft)
+  const notes = [
+    `${draft.branch} → ${draft.slug}` + (draft.commits ? ` · ${draft.commits} ${draft.commits === 1 ? 'commit' : 'commits'}` : ''),
+    pushNote(draft),
+    draft.changed ? `${draft.changed} uncommitted ${draft.changed === 1 ? 'change is' : 'changes are'} not included.` : '',
+    draft.behind ? `${draft.branch} is ${draft.behind} behind ${draft.upstream}: pull first.` : ''
+  ].filter(Boolean)
+  wrapper.replaceChildren(make('p', 'repo-meta mono', notes.shift()), ...notes.map(note => make('p', 'warn', note)), form.base, form.title, form.body, form.draftLabel)
+  showDialog('New pull request · ' + repo.name, wrapper, [submit('Create Pull Request', async () => {
+    const created = await request('pr.create', { ...dataFor(repo), branch: draft.branch, oid: draft.oid, base: form.base.value,
+      title: form.title.value, body: form.body.value, draft: form.asDraft.checked })
+    forgetPulls(repo)
+    showCreated([{ repo, ...created }])
+    void refresh(false, true)
+    void loadPulls(true)
+  })], true)
+  form.title.focus()
+}
+
+function showCreated(results) {
+  const done = make('div', 'stash-form')
+  for (const result of results) {
+    const line = make('div', 'row pull-create')
+    if (result.error) line.append(make('span', 'grow error', `${result.repo.name}: ${result.error}`))
+    else {
+      line.append(make('span', 'grow truncate', `${result.repo.name} · ${result.slug}#${result.number}`))
+      if (result.url) line.append(button('Open on GitHub', () => openExternal(result.url), { cls: 'quiet-button' }))
+    }
+    done.append(line)
+  }
+  showDialog(results.length === 1 ? 'Pull request created' : 'Pull requests', done)
+}
+
+/** One pull request per repository that has the same branch, each linking to the others. */
+function createPullRequests() {
+  // Repositories whose branch already has an open pull request are listed, unchecked, so the set is complete.
+  const repos = shownRepos().filter(repo => repo.branch && !/^(main|master|trunk)$/.test(repo.branch) && !repo.error &&
+    state.pulls.results[repo.repo]?.github !== false)
+  const chosen = repos.filter(repo => state.selection.has(repo.repo))
+  const counts = new Map()
+  for (const repo of repos) counts.set(repo.branch, (counts.get(repo.branch) || 0) + 1)
+  const names = [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+  if (!names.length) {
+    showDialog('New pull requests', make('p', 'empty', 'No repository shown is on a feature branch with a GitHub remote.'))
+    return
+  }
+  const wrapper = make('div', 'stash-form')
+  const branch = make('select')
+  branch.setAttribute('aria-label', 'Branch')
+  for (const [name, count] of names) {
+    const option = make('option', '', `${name} · ${count} ${count === 1 ? 'repository' : 'repositories'}`)
+    option.value = name
+    branch.append(option)
+  }
+  const favourite = chosen.length ? chosen[0].branch : names.find(([name]) => !/^(main|master|develop|trunk)$/.test(name))?.[0]
+  if (favourite) branch.value = favourite
+  const list = make('div', 'pull-targets')
+  const title = make('input')
+  title.setAttribute('aria-label', 'Title')
+  title.placeholder = 'Title, shared by every pull request'
+  title.maxLength = 256
+  const body = make('textarea', 'agent-prompt')
+  body.setAttribute('aria-label', 'Description')
+  body.placeholder = 'Description (Markdown). Links to the other pull requests are added below it.'
+  body.maxLength = 25_000
+  const asDraft = make('input')
+  asDraft.type = 'checkbox'
+  const draftLabel = make('label', 'stash-index row')
+  draftLabel.append(asDraft, 'Open as drafts')
+  const rows = []
+  let version = 0
+  async function fill() {
+    const id = ++version
+    list.replaceChildren()
+    rows.length = 0
+    const members = repos.filter(repo => repo.branch === branch.value)
+    for (const repo of members) {
+      const row = { repo, check: make('input'), base: make('select'), note: make('span', 'muted truncate', 'Reading…'), draft: null }
+      row.check.type = 'checkbox'
+      row.check.checked = !chosen.length || state.selection.has(repo.repo)
+      row.base.disabled = true
+      row.base.setAttribute('aria-label', 'Base branch of ' + repo.name)
+      const line = make('label', 'row pull-target')
+      line.append(row.check, make('span', 'file-name truncate', repo.name), row.base, row.note)
+      list.append(line)
+      rows.push(row)
+    }
+    await Promise.all(rows.map(async row => {
+      const open = pullOf(row.repo)?.state === 'OPEN' ? pullOf(row.repo) : null
+      if (open) {
+        row.check.checked = false
+        row.check.disabled = true
+        row.note.textContent = `has #${open.number}`
+        row.base.style.visibility = 'hidden'
+        return
+      }
+      try {
+        const draft = await request('pr.draft', dataFor(row.repo))
+        if (id !== version) return
+        if (!draft.github) throw new Error('No GitHub remote')
+        if (draft.branch === draft.base) throw new Error('It is the default branch here')
+        row.draft = draft
+        for (const name of draft.bases.length ? draft.bases : [draft.base].filter(Boolean)) row.base.append(make('option', '', name))
+        row.base.value = draft.base
+        row.base.disabled = false
+        row.note.textContent = [draft.commits ? plural(draft.commits, 'commit', 'commits') : '', pushNote(draft) && 'will push', draft.changed ? `${draft.changed} uncommitted` : ''].filter(Boolean).join(' · ')
+        if (!title.value && draft.title) title.value = draft.title
+      } catch (error) {
+        if (id !== version) return
+        row.check.checked = false
+        row.check.disabled = true
+        row.note.textContent = errorText(error)
+        row.note.className = 'error truncate'
+      }
+    }))
+  }
+  branch.addEventListener('change', () => {
+    title.value = ''
+    void fill()
+  })
+  wrapper.append(make('p', 'repo-meta', 'Opens a pull request in each repository checked below, all with this title and description, and links them to each other.'),
+    branch, list, title, body, draftLabel)
+  void fill()
+  showDialog('New pull requests', wrapper, [submit('Create Pull Requests', async () => {
+    const picked = rows.filter(row => row.check.checked && row.draft)
+    if (!picked.length) throw new Error('Check at least one repository.')
+    if (!title.value.trim()) throw new Error('Enter a title.')
+    const results = []
+    for (const row of picked) {
+      byId('dialog-error').textContent = `Creating ${results.length + 1} of ${picked.length}: ${row.repo.name}…`
+      try {
+        const created = await request('pr.create', { ...dataFor(row.repo), branch: row.draft.branch, oid: row.draft.oid, base: row.base.value,
+          title: title.value, body: body.value, draft: asDraft.checked })
+        results.push({ repo: row.repo, ...created })
+      } catch (error) {
+        results.push({ repo: row.repo, error: errorText(error) })
+      }
+      forgetPulls(row.repo)
+    }
+    const made = results.filter(result => !result.error && result.number)
+    if (made.length > 1) {
+      for (const result of made) {
+        const others = made.filter(other => other !== result).map(other => `- ${other.slug}#${other.number}`)
+        const text = (body.value.trim() ? body.value.trim() + '\n\n' : '') + '---\nRelated pull requests:\n' + others.join('\n')
+        try {
+          await request('pr.editBody', { ...dataFor(result.repo), number: result.number, body: text })
+        } catch (error) {
+          result.error = 'Created, but the links to the others could not be added: ' + errorText(error)
+        }
+      }
+    }
+    showCreated(results)
+    void refresh(false, true)
+    void loadPulls(true)
+  })], true)
 }
