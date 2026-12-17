@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "git-workspace",
   "name": "Git Workspace",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "One feature, many repositories: every repository of an Orca workspace in one panel, with changes, sync, worktrees, pull requests, a three-way merge editor and agent hand-offs.",
   "author": {
     "name": "ShawNova",
