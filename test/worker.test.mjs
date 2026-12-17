@@ -4,6 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import { git, status } from '../src/git.mjs'
+import { useRunner } from '../src/github.mjs'
 import activate, { deactivate } from '../src/worker.mjs'
 
 async function fixture(t) {
@@ -500,4 +501,46 @@ test('linked worktrees outside the scanned folder are listed and usable', async 
   assert.equal((await git(dir, ['log', '-1', '--format=%s', 'far'])).trim(), 'From a worktree elsewhere')
   // A folder that merely sits beside the repository is still out of reach.
   await assert.rejects(ask('repo.status', { folder: root, repo: elsewhere }), /outside the current scan/)
+})
+
+test('pull requests: push before opening, status caching, and review in a plain worktree', async t => {
+  const root = await fixture(t)
+  const { dir, remote: server, seed } = await cloned(root)
+  t.after(() => Promise.all([rm(seed, { recursive: true, force: true }), rm(server, { recursive: true, force: true })]))
+  // The clone looks like a GitHub checkout, while Git still reaches the local bare remote.
+  await git(dir, ['remote', 'set-url', 'origin', 'https://github.com/acme/app.git'])
+  await git(dir, ['config', `url.${server}.insteadOf`, 'https://github.com/acme/app.git'])
+  const calls = []
+  useRunner(async args => {
+    calls.push(args)
+    if (args[1] === 'create') return 'https://github.com/acme/app/pull/12\n'
+    if (args[1] === 'list') return JSON.stringify([{ number: 12, title: 'Feature', state: 'OPEN', headRefName: 'feature', baseRefName: 'main', statusCheckRollup: [] }])
+    return ''
+  })
+  t.after(() => useRunner(null))
+  const { ask, row } = host(t, root)
+  await git(dir, ['switch', '-c', 'feature'])
+  await commit(dir, 'feature.txt', 'f\n')
+  const { branch, oid } = await row(dir)
+  const created = await ask('pr.create', { folder: root, repo: dir, branch, oid, base: 'main', title: 'Feature', body: '' })
+  assert.equal(created.number, 12)
+  assert.equal((await git(dir, ['ls-remote', 'origin', 'refs/heads/feature'])).split('\t')[0], oid)
+  assert.equal((await row(dir)).upstream, 'origin/feature')
+
+  const targets = [{ repo: dir, branch: 'feature' }]
+  const first = await ask('pr.statuses', { folder: root, targets })
+  assert.equal(first.results[dir].pull.number, 12)
+  const asked = calls.length
+  await ask('pr.statuses', { folder: root, targets })
+  assert.equal(calls.length, asked, 'a second look within a minute is answered from memory')
+  await ask('pr.statuses', { folder: root, targets, force: true })
+  assert.equal(calls.length, asked + 1)
+  await assert.rejects(ask('pr.statuses', { folder: root, targets: [{ repo: '/elsewhere', branch: 'x' }] }), /Invalid/)
+
+  await git(server, ['update-ref', 'refs/pull/12/head', oid])
+  const review = await ask('pr.review', { folder: root, repo: dir, number: 12 })
+  assert.equal(review.branch, 'pr/12')
+  assert.equal(review.path, path.join(root, 'app-pr-12'))
+  assert.equal((await status(review.path)).branch, 'pr/12')
+  assert.deepEqual(await ask('pr.review', { folder: root, repo: dir, number: 12 }), { existing: review.path })
 })
